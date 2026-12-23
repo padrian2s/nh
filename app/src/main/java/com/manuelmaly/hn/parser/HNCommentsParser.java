@@ -75,8 +75,7 @@ public class HNCommentsParser extends BaseHTMLParser<HNPostComments> {
 
             // We want to test for size because unlike first() calling .get(1)
             // Will throw an error if there are not two elements
-            if (voteElements.size() > 1)
-                downvoteUrl = getVoteUrl(voteElements.get(1));
+            downvoteUrl = voteElements.size() > 1 ? getVoteUrl(voteElements.get(1)) : null;
 
             comments.add(new HNComment(timeAgo, author, url, text, commentColor, level, isDownvoted, upvoteUrl, downvoteUrl));
 

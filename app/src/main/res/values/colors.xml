@@ -11,4 +11,8 @@
     <color name="gray_article_title">#797979</color>
     <color name="gray_action_clicked">#979797</color>
     <color name="dark_pressed_overlay">#1fffffff</color>
+    <color name="christmas_red">#b00000</color>
+    <color name="christmas_green">#0a7030</color>
+    <color name="christmas_red_on_dark">#ff7b7b</color>
+    <color name="christmas_green_on_dark">#5fd37a</color>
 </resources>

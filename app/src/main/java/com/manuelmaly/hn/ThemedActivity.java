@@ -16,6 +16,7 @@ import com.manuelmaly.hn.util.ThemeHelper;
 public class ThemedActivity extends AppCompatActivity {
 
     private String mTheme;
+    private boolean mIsChristmas;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private final Runnable mThemeCheck = new Runnable() {
         @Override
@@ -27,6 +28,7 @@ public class ThemedActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         mTheme = Settings.getTheme(this);
+        mIsChristmas = ThemeHelper.isChristmas(System.currentTimeMillis());
         ThemeHelper.applyPalette(this);
         super.onCreate(savedInstanceState);
     }
@@ -56,7 +58,8 @@ public class ThemedActivity extends AppCompatActivity {
     }
 
     private void checkThemeChanged() {
-        if (!mTheme.equals(Settings.getTheme(this))) {
+        if (!mTheme.equals(Settings.getTheme(this))
+                || mIsChristmas != ThemeHelper.isChristmas(System.currentTimeMillis())) {
             recreate();
             return;
         }

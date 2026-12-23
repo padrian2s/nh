@@ -40,6 +40,19 @@
     <string name="click_on_comments">Click on comments to read the related article</string>
     <string name="click_on_article">Click on article to read the related comments</string>
     
+    <!-- Feeds -->
+    <string name="feed_front_page">Front page</string>
+    <string name="feed_active">Active discussions</string>
+    <string name="feed_best">Best</string>
+    <string name="feed_asknew">New Ask HN</string>
+    <string name="feed_pool">Second chance</string>
+    <string name="feed_over">Over X points&#8230;</string>
+    <string name="feed_over_title">Over %1$s points</string>
+    <string name="feed_over_question">Show posts with more points than:</string>
+    <string name="feed_day">Front page on a past day&#8230;</string>
+    <string name="feed_ten_years_ago">10 years ago today</string>
+    <string name="feed_empty">No posts</string>
+
     <!-- Error messages -->
     <string name="error_login_device_offline">Your device has no network connection at the moment.</string>
     <string name="error_unknown_error">An unknown error occurred.</string>

@@ -1,27 +1,39 @@
 package com.manuelmaly.hn.task;
 
 import android.app.Activity;
-import android.content.Context;
 
 import com.manuelmaly.hn.model.HNFeed;
 
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Loads the next page of a feed. As in {@link HNFeedTaskMainFeed}, there is
+ * one task per feed path, and the path is passed to the finished handler as
+ * tag.
+ */
 public class HNFeedTaskLoadMore extends HNFeedTaskBase {
+
+    public static final String BROADCAST_INTENT_ID = "HNFeedLoadMore";
+
+    private static final Map<String, HNFeedTaskLoadMore> instances = new HashMap<String, HNFeedTaskLoadMore>();
 
     private HNFeed mFeedToAttachResultsTo;
 
-    private static HNFeedTaskLoadMore instance;
-    public static final String BROADCAST_INTENT_ID = "HNFeedLoadMore";
-
-    private static HNFeedTaskLoadMore getInstance(int taskCode) {
-        synchronized (HNFeedTaskLoadMore.class) {
-            if (instance == null)
-                instance = new HNFeedTaskLoadMore(taskCode);
+    private static HNFeedTaskLoadMore getInstance(String feedPath, int taskCode) {
+        synchronized (instances) {
+            HNFeedTaskLoadMore task = instances.get(feedPath);
+            if (task == null) {
+                task = new HNFeedTaskLoadMore(feedPath, taskCode);
+                instances.put(feedPath, task);
+            }
+            return task;
         }
-        return instance;
     }
 
-    private HNFeedTaskLoadMore(int taskCode) {
-        super(BROADCAST_INTENT_ID, taskCode);
+    private HNFeedTaskLoadMore(String feedPath, int taskCode) {
+        super(BROADCAST_INTENT_ID + ":" + feedPath, taskCode);
+        setTag(feedPath);
     }
 
     @Override
@@ -30,8 +42,8 @@ public class HNFeedTaskLoadMore extends HNFeedTaskBase {
     }
 
     public static void start(Activity activity, ITaskFinishedHandler<HNFeed> finishedHandler,
-        HNFeed feedToAttachResultsTo, int taskCode) {
-        HNFeedTaskLoadMore task = getInstance(taskCode);
+        HNFeed feedToAttachResultsTo, String feedPath, int taskCode) {
+        HNFeedTaskLoadMore task = getInstance(feedPath, taskCode);
         task.setOnFinishedHandler(activity, finishedHandler, HNFeed.class);
         task.setFeedToAttachResultsTo(feedToAttachResultsTo);
         if (task.isRunning())
@@ -39,12 +51,8 @@ public class HNFeedTaskLoadMore extends HNFeedTaskBase {
         task.startInBackground();
     }
 
-    public static void stopCurrent(Context applicationContext, int taskCode) {
-        getInstance(taskCode).cancel();
-    }
-
-    public static boolean isRunning(Context applicationContext, int taskCode) {
-        return getInstance(taskCode).isRunning();
+    public static boolean isRunning(String feedPath, int taskCode) {
+        return getInstance(feedPath, taskCode).isRunning();
     }
 
     public void setFeedToAttachResultsTo(HNFeed feedToAttachResultsTo) {

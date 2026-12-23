@@ -31,6 +31,13 @@
         <item name="hnArticleBarItemBg">@drawable/actionbar_button_bg_gray</item>
     </style>
 
+    <!-- Applied on top of the selected palette on December 25th -->
+    <style name="Palette.Christmas" parent="">
+        <item name="hnActionBarBg">#aa0000</item>
+        <item name="hnActionBarText">@android:color/white</item>
+        <item name="hnActionBarIconTint">@android:color/white</item>
+    </style>
+
     <!-- Base for all dark palettes: same bar for main and article screens -->
     <style name="Palette.Dark" parent="">
         <item name="hnIsDark">true</item>

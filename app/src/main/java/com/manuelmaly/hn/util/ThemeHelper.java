@@ -8,6 +8,10 @@ import android.util.TypedValue;
 import com.manuelmaly.hn.R;
 import com.manuelmaly.hn.Settings;
 
+import java.util.Calendar;
+import java.util.Locale;
+import java.util.TimeZone;
+
 public class ThemeHelper {
 
     public static int getPaletteStyle(Context c) {
@@ -41,6 +45,16 @@ public class ThemeHelper {
      */
     public static void applyPalette(Activity a) {
         a.getTheme().applyStyle(getPaletteStyle(a), true);
+        if (isChristmas(System.currentTimeMillis()))
+            a.getTheme().applyStyle(R.style.Palette_Christmas, true);
+    }
+
+    /** Like HN itself, the app dresses up on December 25th, UTC. */
+    public static boolean isChristmas(long timeMillis) {
+        Calendar utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.US);
+        utc.setTimeInMillis(timeMillis);
+        return utc.get(Calendar.MONTH) == Calendar.DECEMBER
+                && utc.get(Calendar.DAY_OF_MONTH) == 25;
     }
 
     public static int getColor(Context c, int attr) {

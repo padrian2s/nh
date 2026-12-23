@@ -442,7 +442,7 @@ public class CommentsActivity extends BaseListActivity implements
             mDownVotingEnabled = mIsLoggedIn
                     && (mComment.getDownvoteUrl(Settings
                             .getUserName(CommentsActivity.this)) != null && !mVotedComments
-                            .contains(mComments));
+                            .contains(mComment));
 
             mItems = new ArrayList<CharSequence>();
 

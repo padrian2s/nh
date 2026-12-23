@@ -15,11 +15,13 @@ import com.manuelmaly.hn.util.ThemeHelper;
 import org.androidannotations.annotations.AfterViews;
 import org.androidannotations.annotations.Background;
 import org.androidannotations.annotations.EActivity;
+import org.androidannotations.annotations.InstanceState;
 import org.androidannotations.annotations.SystemService;
 import org.androidannotations.annotations.ViewById;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.DatePickerDialog;
 import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -34,6 +36,8 @@ import android.os.Parcelable;
 import androidx.core.view.MenuItemCompat;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
+import android.text.InputFilter;
+import android.text.InputType;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
@@ -46,6 +50,8 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.DatePicker;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListAdapter;
@@ -56,10 +62,13 @@ import android.widget.Toast;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 
 @EActivity(R.layout.main)
 public class MainActivity extends BaseListActivity implements
@@ -99,6 +108,17 @@ public class MainActivity extends BaseListActivity implements
 
     boolean mShouldShowRefreshing = false;
 
+    private static final String PATH_OVER = "over?points=";
+    private static final String PATH_DAY = "front?day=";
+    private static final String DEFAULT_MIN_POINTS = "200";
+
+    // Path of the shown feed, relative to the HN root
+    @InstanceState
+    String mFeedPath = HNFeedTaskMainFeed.PATH_FRONT_PAGE;
+
+    TextView mActionbarTitle;
+    boolean mIsChristmas;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -117,9 +137,16 @@ public class MainActivity extends BaseListActivity implements
             // presumably, not relevant
         }
 
-        TextView tv = (TextView) getSupportActionBar().getCustomView()
+        mActionbarTitle = (TextView) getSupportActionBar().getCustomView()
                 .findViewById(R.id.actionbar_title);
-        tv.setTypeface(FontHelper.getComfortaa(this, true));
+        mActionbarTitle.setTypeface(FontHelper.getComfortaa(this, true));
+        mActionbarTitle.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showFeedChooser();
+            }
+        });
+        updateFeedTitle();
     }
 
     @AfterViews
@@ -136,6 +163,7 @@ public class MainActivity extends BaseListActivity implements
 
         mTitleColor = ThemeHelper.getColor(this, R.attr.hnTitle);
         mTitleReadColor = ThemeHelper.getColor(this, R.attr.hnTitleRead);
+        mIsChristmas = ThemeHelper.isChristmas(System.currentTimeMillis());
 
         toggleSwipeRefreshLayout();
 
@@ -147,7 +175,8 @@ public class MainActivity extends BaseListActivity implements
         });
 
         loadAlreadyReadCache();
-        loadIntermediateFeedFromStore();
+        if (isFrontPage())
+            loadIntermediateFeedFromStore();
         startFeedLoading();
     }
 
@@ -224,10 +253,16 @@ public class MainActivity extends BaseListActivity implements
     @Override
     public void onTaskFinished(int taskCode, TaskResultCode code,
             HNFeed result, Object tag) {
+        // The user has switched to another feed in the meantime
+        if (!mFeedPath.equals(tag))
+            return;
+
         if (taskCode == TASKCODE_LOAD_FEED) {
             if (code.equals(TaskResultCode.Success)
                     && mPostsListAdapter != null) {
                 showFeed(result);
+                if (result.getPosts().isEmpty())
+                    mEmptyListPlaceholder.setText(R.string.feed_empty);
             } else
                 if (!code.equals(TaskResultCode.Success)) {
                     Toast.makeText(this,
@@ -241,9 +276,10 @@ public class MainActivity extends BaseListActivity implements
                             getString(R.string.error_unable_to_load_more),
                             Toast.LENGTH_SHORT).show();
                   mFeed.setLoadedMore(true); // reached the end.
+                } else {
+                    mFeed.appendLoadMoreFeed(result);
                 }
 
-                mFeed.appendLoadMoreFeed(result);
                 mPostsListAdapter.notifyDataSetChanged();
             }
 
@@ -316,7 +352,7 @@ public class MainActivity extends BaseListActivity implements
                 progress.dismiss();
             }
 
-            if (result != null
+            if (isFrontPage() && result != null
                     && result.getUserAcquiredFor() != null
                     && result.getUserAcquiredFor().equals(
                             Settings.getUserName(App.getInstance()))) {
@@ -327,7 +363,153 @@ public class MainActivity extends BaseListActivity implements
 
     private void startFeedLoading() {
         setShowRefreshing(true);
-        HNFeedTaskMainFeed.startOrReattach(this, this, TASKCODE_LOAD_FEED);
+        HNFeedTaskMainFeed.startOrReattach(this, this, mFeedPath, TASKCODE_LOAD_FEED);
+    }
+
+    private boolean isFrontPage() {
+        return HNFeedTaskMainFeed.PATH_FRONT_PAGE.equals(mFeedPath);
+    }
+
+    private void showFeedChooser() {
+        final String[] labels = { getString(R.string.feed_front_page),
+                getString(R.string.feed_active), getString(R.string.feed_best),
+                getString(R.string.feed_asknew), getString(R.string.feed_pool),
+                getString(R.string.feed_over), getString(R.string.feed_day),
+                getString(R.string.feed_ten_years_ago) };
+        new AlertDialog.Builder(this).setItems(labels,
+                new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        switch (which) {
+                        case 0:
+                            switchFeed(HNFeedTaskMainFeed.PATH_FRONT_PAGE);
+                            break;
+                        case 1:
+                            switchFeed("active");
+                            break;
+                        case 2:
+                            switchFeed("best");
+                            break;
+                        case 3:
+                            switchFeed("asknew");
+                            break;
+                        case 4:
+                            switchFeed("pool");
+                            break;
+                        case 5:
+                            showMinPointsDialog();
+                            break;
+                        case 6:
+                            showDayDialog();
+                            break;
+                        case 7:
+                            Calendar day = utcToday();
+                            day.add(Calendar.YEAR, -10);
+                            switchToDay(day.get(Calendar.YEAR),
+                                    day.get(Calendar.MONTH),
+                                    day.get(Calendar.DAY_OF_MONTH));
+                            break;
+                        default:
+                            break;
+                        }
+                    }
+                }).show();
+    }
+
+    private void showMinPointsDialog() {
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setFilters(new InputFilter[] { new InputFilter.LengthFilter(5) });
+        input.setText(mFeedPath.startsWith(PATH_OVER)
+                ? mFeedPath.substring(PATH_OVER.length()) : DEFAULT_MIN_POINTS);
+        input.setSelectAllOnFocus(true);
+        new AlertDialog.Builder(this).setTitle(R.string.feed_over_question)
+                .setView(input)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.ok,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                String points = input.getText().toString();
+                                if (points.length() > 0)
+                                    switchFeed(PATH_OVER + Integer.parseInt(points));
+                            }
+                        }).show();
+    }
+
+    private void showDayDialog() {
+        // HN's days are in UTC, the picker's limits in local time
+        Calendar today = utcToday();
+        Calendar max = Calendar.getInstance();
+        max.set(today.get(Calendar.YEAR), today.get(Calendar.MONTH),
+                today.get(Calendar.DAY_OF_MONTH));
+        Calendar min = Calendar.getInstance();
+        min.set(2007, Calendar.FEBRUARY, 19); // HN's public launch
+
+        int theme = ThemeHelper.isDarkTheme(this)
+                ? android.R.style.Theme_Material_Dialog_Alert
+                : android.R.style.Theme_Material_Light_Dialog_Alert;
+        DatePickerDialog dialog = new DatePickerDialog(this, theme,
+                new DatePickerDialog.OnDateSetListener() {
+                    @Override
+                    public void onDateSet(DatePicker view, int year, int month,
+                            int dayOfMonth) {
+                        switchToDay(year, month, dayOfMonth);
+                    }
+                }, max.get(Calendar.YEAR), max.get(Calendar.MONTH),
+                max.get(Calendar.DAY_OF_MONTH));
+        dialog.getDatePicker().setMinDate(min.getTimeInMillis());
+        dialog.getDatePicker().setMaxDate(max.getTimeInMillis());
+        dialog.show();
+    }
+
+    private static Calendar utcToday() {
+        return Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.US);
+    }
+
+    /** @param month zero-based, as in {@link Calendar} */
+    private void switchToDay(int year, int month, int dayOfMonth) {
+        switchFeed(PATH_DAY + String.format(Locale.US, "%04d-%02d-%02d", year,
+                month + 1, dayOfMonth));
+    }
+
+    private void switchFeed(String feedPath) {
+        mFeedPath = feedPath;
+        updateFeedTitle();
+        mEmptyListPlaceholder.setText(R.string.loading);
+        showFeed(new HNFeed(new ArrayList<HNPost>(), null,
+                Settings.getUserName(this)));
+        mPostsList.setSelection(0);
+        startFeedLoading();
+    }
+
+    private void updateFeedTitle() {
+        String title;
+        if (mFeedPath.startsWith(PATH_OVER))
+            title = getString(R.string.feed_over_title,
+                    mFeedPath.substring(PATH_OVER.length()));
+        else if (mFeedPath.startsWith(PATH_DAY))
+            title = mFeedPath.substring(PATH_DAY.length());
+        else if (mFeedPath.equals("active"))
+            title = getString(R.string.feed_active);
+        else if (mFeedPath.equals("best"))
+            title = getString(R.string.feed_best);
+        else if (mFeedPath.equals("asknew"))
+            title = getString(R.string.feed_asknew);
+        else if (mFeedPath.equals("pool"))
+            title = getString(R.string.feed_pool);
+        else
+            title = getString(R.string.app_name);
+        mActionbarTitle.setText(title + " \u25BE");
+        mActionbarTitle.setContentDescription(title);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (isFrontPage())
+            super.onBackPressed();
+        else
+            switchFeed(HNFeedTaskMainFeed.PATH_FRONT_PAGE);
     }
 
     private boolean refreshFontSizes() {
@@ -403,7 +585,8 @@ public class MainActivity extends BaseListActivity implements
             if (posts == 0) {
                 return 0;
             } else {
-                return posts + (mFeed.isLoadedMore() ? 0 : 1);
+                return posts + (mFeed.isLoadedMore()
+                        || mFeed.getNextPageURL() == null ? 0 : 1);
             }
         }
 
@@ -474,6 +657,9 @@ public class MainActivity extends BaseListActivity implements
                 holder.urlView.setText(item.getURLDomain());
                 holder.pointsView.setTextSize(TypedValue.COMPLEX_UNIT_DIP,
                         mFontSizeDetails);
+                if (mIsChristmas) {
+                    holder.pointsView.setTextColor(getChristmasColor(position));
+                }
                 if (item.getPoints() != BaseHTMLParser.UNDEFINED) {
                     holder.pointsView.setText(item.getPoints() + "");
                 } else {
@@ -539,7 +725,7 @@ public class MainActivity extends BaseListActivity implements
                         true));
                 final ImageView imageView = (ImageView) convertView
                         .findViewById(R.id.main_list_item_loadmore_loadingimage);
-                if (HNFeedTaskLoadMore.isRunning(MainActivity.this,
+                if (HNFeedTaskLoadMore.isRunning(mFeedPath,
                         TASKCODE_LOAD_MORE_POSTS)) {
                     textView.setVisibility(View.INVISIBLE);
                     imageView.setVisibility(View.VISIBLE);
@@ -554,7 +740,7 @@ public class MainActivity extends BaseListActivity implements
                         imageView.setVisibility(View.VISIBLE);
                         convertViewFinal.setClickable(false);
                         HNFeedTaskLoadMore.start(MainActivity.this,
-                                MainActivity.this, mFeed,
+                                MainActivity.this, mFeed, mFeedPath,
                                 TASKCODE_LOAD_MORE_POSTS);
                         setShowRefreshing(true);
                     }
@@ -565,6 +751,16 @@ public class MainActivity extends BaseListActivity implements
             }
 
             return convertView;
+        }
+
+        // HN alternates the colors of the rank numbers; we show points instead
+        private int getChristmasColor(int position) {
+            boolean dark = ThemeHelper.isDarkTheme(MainActivity.this);
+            if (position % 2 == 0)
+                return getResources().getColor(dark
+                        ? R.color.christmas_red_on_dark : R.color.christmas_red);
+            return getResources().getColor(dark
+                    ? R.color.christmas_green_on_dark : R.color.christmas_green);
         }
 
         private boolean isRead(HNPost post) {

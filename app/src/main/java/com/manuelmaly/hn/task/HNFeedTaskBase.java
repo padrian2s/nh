@@ -11,7 +11,6 @@ import com.manuelmaly.hn.server.IAPICommand;
 import com.manuelmaly.hn.server.IAPICommand.RequestType;
 import com.manuelmaly.hn.server.StringDownloadCommand;
 import com.manuelmaly.hn.util.FileUtil;
-import com.manuelmaly.hn.util.Run;
 
 import java.util.HashMap;
 
@@ -27,6 +26,11 @@ public abstract class HNFeedTaskBase extends BaseTask<HNFeed> {
     }
 
     protected abstract String getFeedURL();
+
+    /** Whether the result is stored to be shown at the next app start. */
+    protected boolean shouldCacheResult() {
+        return false;
+    }
 
     class HNFeedTaskRunnable extends CancelableRunnable {
 
@@ -48,11 +52,8 @@ public abstract class HNFeedTaskBase extends BaseTask<HNFeed> {
                 HNFeedParser feedParser = new HNFeedParser();
                 try {
                     mResult = feedParser.parse(mFeedDownload.getResponseContent());
-                    Run.inBackground(new Runnable() {
-                        public void run() {
-                            FileUtil.setLastHNFeed(mResult);
-                        }
-                    });
+                    if (shouldCacheResult())
+                        FileUtil.setLastHNFeed(mResult);
                 } catch (Exception e) {
                     mResult = null;
                     Log.e("HNFeedTask", "HNFeed Parser Error :(", e);

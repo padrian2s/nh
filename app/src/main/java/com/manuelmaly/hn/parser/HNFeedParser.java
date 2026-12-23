@@ -63,6 +63,10 @@ public class HNFeedParser extends BaseHTMLParser<HNFeed> {
                     title = e1.text();
                     url = HNHelper.resolveRelativeHNURL(e1.attr("href"));
                     urlDomain = getDomainName(url);
+                    // Job ads have neither vote nor comments links; don't let
+                    // them inherit those of the previous post
+                    postID = rowElement.id();
+                    upvoteURL = null;
                     
                     Element e4 = rowElement.select(".votelinks a").first();
                     if (e4 != null) {
