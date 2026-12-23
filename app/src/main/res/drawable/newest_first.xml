@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Clock; same translucent black as the other action bar icons -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32" >
+    <path
+        android:pathData="M16,6 A10,10 0 1 1 15.99,6 Z M16,10.5 V16 L20,18.5"
+        android:strokeColor="#5e000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.8" />
+</vector>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Indented lines; same translucent black as the other action bar icons -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32" >
+    <path
+        android:pathData="M6,8 H22 M10,13.5 H26 M14,19 H26 M6,24.5 H22"
+        android:strokeColor="#5e000000"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.8" />
+</vector>

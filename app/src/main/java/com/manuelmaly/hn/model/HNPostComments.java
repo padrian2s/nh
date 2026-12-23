@@ -2,7 +2,9 @@ package com.manuelmaly.hn.model;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class HNPostComments implements Serializable {
 
@@ -12,6 +14,7 @@ public class HNPostComments implements Serializable {
     private boolean mIsTreeDirty;
     private String mHeaderHtml;
     private String mUserAcquiredFor;
+    private String mNextPageURL; // only set in the newest-first view
 
     public HNPostComments() {
         mTreeNodes = new ArrayList<HNCommentTreeNode>();
@@ -51,6 +54,26 @@ public class HNPostComments implements Serializable {
 
     public String getHeaderHtml() {
         return mHeaderHtml;
+    }
+
+    public String getNextPageURL() {
+        return mNextPageURL;
+    }
+
+    public void setNextPageURL(String nextPageURL) {
+        mNextPageURL = nextPageURL;
+    }
+
+    /** Appends the next page, whose comments may overlap with those we have. */
+    public void appendNextPage(HNPostComments nextPage) {
+        Set<String> knownLinks = new HashSet<String>();
+        for (HNCommentTreeNode node : mTreeNodes)
+            knownLinks.add(node.getComment().getCommentLink());
+        for (HNCommentTreeNode node : nextPage.getTreeNodes())
+            if (knownLinks.add(node.getComment().getCommentLink()))
+                mTreeNodes.add(node);
+        mNextPageURL = nextPage.getNextPageURL();
+        mIsTreeDirty = true;
     }
 
     public String getUserAcquiredFor() {

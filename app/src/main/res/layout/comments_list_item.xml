@@ -41,6 +41,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_toRightOf="@+id/comments_list_item_author"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:textColor="?attr/hnCommentInfo"
                 android:textSize="14sp" />
 

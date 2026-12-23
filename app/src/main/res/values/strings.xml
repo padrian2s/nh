@@ -35,6 +35,10 @@
     <string name="expand_comment">Expand Comment</string>
     <string name="collapse_comment">Collapse Comment</string>
     <string name="collapse_thread">Collapse Thread</string>
+    <string name="newest_first">Newest first</string>
+    <string name="newest_first_title">Newest</string>
+    <string name="show_threads">Show threads</string>
+    <string name="in_reply_to">\u0020→ %1$s</string>
     <string name="no_comments">No Comments</string>
     <string name="login_success_reloading">Login successful: reloading the comments to get proper upvote links.</string>
     <string name="click_on_comments">Click on comments to read the related article</string>

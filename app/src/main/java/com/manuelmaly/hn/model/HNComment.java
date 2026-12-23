@@ -15,6 +15,7 @@ public class HNComment implements Serializable {
     private int mCommentLevel;
     private boolean mDownvoted;
     private HNCommentTreeNode mTreeNode;
+    private String mParentLink; // only known in the newest-first view
 
     public HNComment(String timeAgo, String author, String commentLink, String text, int color, int commentLevel, boolean downvoted, String upvoteUrl,
                 String downvoteUrl) {
@@ -70,6 +71,14 @@ public class HNComment implements Serializable {
         return mDownvoteUrl;
     }
     
+    public String getParentLink() {
+        return mParentLink;
+    }
+
+    public void setParentLink(String parentLink) {
+        mParentLink = parentLink;
+    }
+
     public HNCommentTreeNode getTreeNode() {
         return mTreeNode;
     }

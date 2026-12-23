@@ -28,6 +28,7 @@ import android.view.View.OnLongClickListener;
 import android.view.ViewGroup;
 import android.view.ViewGroup.LayoutParams;
 import android.widget.BaseAdapter;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListAdapter;
@@ -53,11 +54,15 @@ import com.manuelmaly.hn.util.ViewedUtils;
 
 import org.androidannotations.annotations.AfterViews;
 import org.androidannotations.annotations.EActivity;
+import org.androidannotations.annotations.InstanceState;
 import org.androidannotations.annotations.SystemService;
 import org.androidannotations.annotations.ViewById;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 
 @EActivity(R.layout.comments_activity)
 public class CommentsActivity extends BaseListActivity implements
@@ -87,7 +92,18 @@ public class CommentsActivity extends BaseListActivity implements
     TextView mActionbarTitle;
 
     HNPost mPost;
-    HNPostComments mComments;
+    HNPostComments mComments; // the shown one of the following two
+    HNPostComments mThreads; // null until loaded
+    HNPostComments mLatest; // null until loaded
+    Map<String, String> mAuthorsByLink = new HashMap<String, String>();
+    int mThreadsPosition;
+    int mThreadsOffset;
+    View mLoadMoreView;
+
+    // Whether to show the newest comments first, instead of threads
+    @InstanceState
+    boolean mShowLatest = false;
+
     CommentsAdapter mCommentsListAdapter;
     boolean mHaveLoadedPosts = false;
 
@@ -128,12 +144,13 @@ public class CommentsActivity extends BaseListActivity implements
         // Add the header for "Ask HN" text. If there is no text, this will just
         // be empty
         mCommentsList.addHeaderView(mCommentHeader, null, false);
+        initLoadMoreFooter();
         mCommentsList.setAdapter(mCommentsListAdapter);
 
         mActionbarTitle = (TextView) getSupportActionBar().getCustomView()
                 .findViewById(R.id.actionbar_title);
         mActionbarTitle.setTypeface(FontHelper.getComfortaa(this, true));
-        mActionbarTitle.setText(getString(R.string.comments));
+        updateTitle();
         mActionbarTitle.setOnClickListener(new OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -163,6 +180,80 @@ public class CommentsActivity extends BaseListActivity implements
 
         loadIntermediateCommentsFromStore();
         startFeedLoading();
+        // The threads are also needed for the header and the names of those
+        // who are replied to
+        if (mShowLatest)
+            load(HNPostCommentsTask.getThreadURL(mPost.getPostID()));
+    }
+
+    private void updateTitle() {
+        mActionbarTitle.setText(getString(mShowLatest ? R.string.newest_first_title
+                : R.string.comments));
+    }
+
+    private void initLoadMoreFooter() {
+        // The footer collapses when its content is gone
+        FrameLayout footer = new FrameLayout(this);
+        mLoadMoreView = mInflater.inflate(R.layout.main_list_item_loadmore,
+                footer, false);
+        ((TextView) mLoadMoreView.findViewById(R.id.main_list_item_loadmore_text))
+                .setTypeface(FontHelper.getComfortaa(this, true));
+        mLoadMoreView.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                load(mLatest.getNextPageURL());
+                updateLoadMoreFooter(true);
+                setShowRefreshing(true);
+            }
+        });
+        footer.addView(mLoadMoreView);
+        mCommentsList.addFooterView(footer, null, false);
+        updateLoadMoreFooter(false);
+    }
+
+    private void updateLoadMoreFooter(boolean loading) {
+        boolean hasMore = mShowLatest && mLatest != null
+                && mLatest.getNextPageURL() != null;
+        mLoadMoreView.setVisibility(hasMore ? View.VISIBLE : View.GONE);
+        mLoadMoreView.setClickable(!loading);
+        mLoadMoreView.findViewById(R.id.main_list_item_loadmore_text)
+                .setVisibility(loading ? View.INVISIBLE : View.VISIBLE);
+        mLoadMoreView.findViewById(R.id.main_list_item_loadmore_loadingimage)
+                .setVisibility(loading ? View.VISIBLE : View.INVISIBLE);
+    }
+
+    private void toggleShowLatest() {
+        if (!mShowLatest) {
+            mThreadsPosition = mCommentsList.getFirstVisiblePosition();
+            View first = mCommentsList.getChildAt(0);
+            mThreadsOffset = first == null ? 0 : first.getTop();
+        }
+        mShowLatest = !mShowLatest;
+        updateTitle();
+
+        HNPostComments loaded = mShowLatest ? mLatest : mThreads;
+        mEmptyView.setText(R.string.loading);
+        showComments(loaded != null ? loaded : new HNPostComments());
+        if (mShowLatest)
+            mCommentsList.setSelection(0);
+        else
+            mCommentsList.setSelectionFromTop(mThreadsPosition, mThreadsOffset);
+
+        if (loaded == null)
+            startFeedLoading();
+        else
+            setShowRefreshing(HNPostCommentsTask.isRunning(getShownURL()));
+        supportInvalidateOptionsMenu();
+    }
+
+    /** URL of the (first page of the) shown comments. */
+    private String getShownURL() {
+        return mShowLatest ? HNPostCommentsTask.getLatestURL(mPost.getPostID())
+                : HNPostCommentsTask.getThreadURL(mPost.getPostID());
+    }
+
+    private void load(String url) {
+        HNPostCommentsTask.startOrReattach(this, this, url, 0);
     }
 
     @Override
@@ -206,6 +297,13 @@ public class CommentsActivity extends BaseListActivity implements
 
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
+        MenuItem newestFirstItem = menu.findItem(R.id.menu_newest_first);
+        newestFirstItem.setVisible(true);
+        newestFirstItem.setIcon(mShowLatest ? R.drawable.threads
+                : R.drawable.newest_first);
+        newestFirstItem.setTitle(mShowLatest ? R.string.show_threads
+                : R.string.newest_first);
+
         MenuItem refreshItem = menu.findItem(R.id.menu_refresh);
 
         if (mShouldShowRefreshing) {
@@ -221,6 +319,9 @@ public class CommentsActivity extends BaseListActivity implements
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         switch (item.getItemId()) {
+        case R.id.menu_newest_first:
+            toggleShowLatest();
+            return true;
         case R.id.menu_refresh:
             startFeedLoading();
             return true;
@@ -251,19 +352,72 @@ public class CommentsActivity extends BaseListActivity implements
     @Override
     public void onTaskFinished(int taskCode, TaskResultCode code,
             HNPostComments result, Object tag) {
-        if (code.equals(TaskResultCode.Success) && mCommentsListAdapter != null) {
-            showComments(result);
+        boolean success = code.equals(TaskResultCode.Success)
+                && mCommentsListAdapter != null;
+        boolean isThreads = HNPostCommentsTask.getThreadURL(mPost.getPostID())
+                .equals(tag);
+        if (success)
+            storeComments(result, (String) tag, isThreads);
+
+        // The user has switched to the other view in the meantime
+        if (isThreads == mShowLatest) {
+            if (success && isThreads) {
+                showHeader(result);
+                mCommentsListAdapter.notifyDataSetChanged();
+            }
+            return;
+        }
+
+        if (success) {
+            showComments(isThreads ? mThreads : mLatest);
         } else
             if (!code.equals(TaskResultCode.Success)) {
                 Toast.makeText(this,
                         getString(R.string.error_unable_to_retrieve_comments),
                         Toast.LENGTH_SHORT).show();
             }
-        updateEmptyView();
+        updateLoadMoreFooter(false);
+        if (mShowLatest)
+            mEmptyView.setText(R.string.no_comments);
+        else
+            updateEmptyView();
         setShowRefreshing(false);
     }
 
+    private void storeComments(HNPostComments comments, String url,
+            boolean isThreads) {
+        if (isThreads) {
+            mThreads = comments;
+            collectAuthors(comments.getTreeNodes());
+        } else {
+            boolean isFirstPage = HNPostCommentsTask.getLatestURL(
+                    mPost.getPostID()).equals(url);
+            // Ignore a page that doesn't continue what we have, e.g. because
+            // of a refresh while it was loading
+            if (isFirstPage)
+                mLatest = comments;
+            else if (mLatest != null && url.equals(mLatest.getNextPageURL()))
+                mLatest.appendNextPage(comments);
+            collectAuthors(comments.getTreeNodes());
+        }
+    }
+
+    private void collectAuthors(List<HNCommentTreeNode> nodes) {
+        for (HNCommentTreeNode node : nodes) {
+            mAuthorsByLink.put(node.getComment().getCommentLink(),
+                    node.getComment().getAuthor());
+            collectAuthors(node.getChildren());
+        }
+    }
+
     private void showComments(HNPostComments comments) {
+        showHeader(comments);
+        mComments = comments;
+        updateLoadMoreFooter(false);
+        mCommentsListAdapter.notifyDataSetChanged();
+    }
+
+    private void showHeader(HNPostComments comments) {
         if (comments.getHeaderHtml() != null
                 && mCommentHeaderText.getVisibility() != View.VISIBLE) {
             mCommentHeaderText.setVisibility(View.VISIBLE);
@@ -277,10 +431,6 @@ public class CommentsActivity extends BaseListActivity implements
             // regex.
             Linkify.addLinks(mCommentHeaderText, Linkify.WEB_URLS); //
         }
-
-        mComments = comments;
-
-        mCommentsListAdapter.notifyDataSetChanged();
     }
 
     private void loadIntermediateCommentsFromStore() {
@@ -297,7 +447,15 @@ public class CommentsActivity extends BaseListActivity implements
             // Only show comments if we last fetched them for the current user
             // and we have comments
             if (!registeredUserChanged && result != null) {
-                showComments(result);
+                // Don't replace fresh comments
+                if (mThreads == null) {
+                    mThreads = result;
+                    collectAuthors(result.getTreeNodes());
+                }
+                if (mShowLatest)
+                    showHeader(result);
+                else
+                    showComments(mThreads);
             } else {
                 updateEmptyView();
             }
@@ -307,7 +465,7 @@ public class CommentsActivity extends BaseListActivity implements
     private void startFeedLoading() {
         mHaveLoadedPosts = false;
         setShowRefreshing(true);
-        HNPostCommentsTask.startOrReattach(this, this, mPost.getPostID(), 0);
+        load(getShownURL());
     }
 
     private boolean refreshFontSizes() {
@@ -458,7 +616,9 @@ public class CommentsActivity extends BaseListActivity implements
                 mItems.add(getString(R.string.already_voted_on));
             }
 
-            if (comment.getTreeNode().isExpanded()) {
+            if (mShowLatest) {
+                // There is nothing to collapse in a flat list
+            } else if (comment.getTreeNode().isExpanded()) {
                 mItems.add(getString(R.string.collapse_comment));
             } else {
                 mItems.add(getString(R.string.expand_comment));
@@ -570,7 +730,7 @@ public class CommentsActivity extends BaseListActivity implements
                 HNCommentTreeNode mRootNode = mComment.getTreeNode().getRootNode();
                 mComments.toggleCommentExpanded(mRootNode.getComment());
                 mCommentsListAdapter.notifyDataSetChanged();
-            }else {
+            } else if (!mShowLatest) {
                 mComments.toggleCommentExpanded(mComment);
                 mCommentsListAdapter.notifyDataSetChanged();
             }
@@ -663,7 +823,8 @@ public class CommentsActivity extends BaseListActivity implements
             });
 
             holder.setComment(comment, mCommentLevelIndentPx,
-                    CommentsActivity.this, mFontSizeText, mFontSizeMetadata);
+                    CommentsActivity.this, mFontSizeText, mFontSizeMetadata,
+                    mAuthorsByLink.get(comment.getParentLink()));
 
             return convertView;
         }
@@ -679,7 +840,8 @@ public class CommentsActivity extends BaseListActivity implements
         LinearLayout spacersContainer;
 
         public void setComment(HNComment comment, int commentLevelIndentPx,
-                Context c, int commentTextSize, int metadataTextSize) {
+                Context c, int commentTextSize, int metadataTextSize,
+                String parentAuthor) {
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, commentTextSize);
             int textColor = ThemeHelper.getCommentColor(c, comment.getColor());
             textView.setTextColor(textColor);
@@ -692,7 +854,9 @@ public class CommentsActivity extends BaseListActivity implements
                     metadataTextSize);
             if (!TextUtils.isEmpty(comment.getAuthor())) {
                 authorView.setText(comment.getAuthor());
-                timeAgoView.setText(", " + comment.getTimeAgo());
+                timeAgoView.setText(", " + comment.getTimeAgo()
+                        + (TextUtils.isEmpty(parentAuthor) ? ""
+                                : c.getString(R.string.in_reply_to, parentAuthor)));
             } else {
                 authorView.setText(c.getString(R.string.deleted));
                 // We set this here so that convertView doesn't reuse the old
@@ -737,7 +901,10 @@ public class CommentsActivity extends BaseListActivity implements
         case ACTIVITY_LOGIN:
             if (resultCode == RESULT_OK) {
                 if (mPendingVote != null) {
+                    mThreads = null;
+                    mLatest = null;
                     mComments = new HNPostComments();
+                    updateLoadMoreFooter(false);
                     mCommentsListAdapter.notifyDataSetChanged();
                     startFeedLoading();
                     Toast.makeText(this,

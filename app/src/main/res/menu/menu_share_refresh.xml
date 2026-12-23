@@ -3,6 +3,14 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:hn="http://schemas.android.com/apk/res-auto">
 
+    <!-- Only shown for comments -->
+    <item android:id="@+id/menu_newest_first"
+        android:icon="@drawable/newest_first"
+        hn:iconTint="?attr/hnActionBarIconTint"
+        android:title="@string/newest_first"
+        android:visible="false"
+        hn:showAsAction="always" />
+
     <item android:id="@+id/menu_share"
         android:icon="@drawable/share"
         hn:iconTint="?attr/hnActionBarIconTint"

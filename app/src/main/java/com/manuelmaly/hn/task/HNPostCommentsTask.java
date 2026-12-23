@@ -6,26 +6,45 @@ import android.util.Log;
 import com.manuelmaly.hn.App;
 import com.manuelmaly.hn.model.HNPostComments;
 import com.manuelmaly.hn.parser.HNCommentsParser;
+import com.manuelmaly.hn.parser.HNLatestCommentsParser;
 import com.manuelmaly.hn.reuse.CancelableRunnable;
 import com.manuelmaly.hn.server.HNCredentials;
 import com.manuelmaly.hn.server.IAPICommand;
 import com.manuelmaly.hn.server.IAPICommand.RequestType;
 import com.manuelmaly.hn.server.StringDownloadCommand;
 import com.manuelmaly.hn.util.FileUtil;
-import com.manuelmaly.hn.util.Run;
 
 import java.util.HashMap;
 
+/**
+ * Loads a page of comments. There is one task per URL, each with its own
+ * broadcast, so comments of different posts or views cannot be mixed up. The
+ * URL is passed to the finished handler as tag.
+ */
 public class HNPostCommentsTask extends BaseTask<HNPostComments> {
 
     public static final String BROADCAST_INTENT_ID = "HNPostComments";
+    private static final String THREAD_URL = "https://news.ycombinator.com/item?id=";
+    private static final String LATEST_URL = "https://news.ycombinator.com/latest?id=";
+
     private static HashMap<String, HNPostCommentsTask> runningInstances = new HashMap<String, HNPostCommentsTask>();
 
-    private String mPostID; // for which post shall comments be loaded?
+    private String mURL;
 
-    private HNPostCommentsTask(String postID, int taskCode) {
-        super(BROADCAST_INTENT_ID, taskCode);
-        mPostID = postID;
+    private HNPostCommentsTask(String url, int taskCode) {
+        super(BROADCAST_INTENT_ID + ":" + url, taskCode);
+        mURL = url;
+        setTag(url);
+    }
+
+    /** All comments of a post as threads. */
+    public static String getThreadURL(String postID) {
+        return THREAD_URL + postID;
+    }
+
+    /** First page of a post's comments, newest first. */
+    public static String getLatestURL(String postID) {
+        return LATEST_URL + postID;
     }
 
     /**
@@ -36,28 +55,24 @@ public class HNPostCommentsTask extends BaseTask<HNPostComments> {
      *
      * @return
      */
-    private static HNPostCommentsTask getInstance(String postID, int taskCode) {
+    private static HNPostCommentsTask getInstance(String url, int taskCode) {
         synchronized (HNPostCommentsTask.class) {
-            if (!runningInstances.containsKey(postID))
-                runningInstances.put(postID, new HNPostCommentsTask(postID, taskCode));
+            if (!runningInstances.containsKey(url))
+                runningInstances.put(url, new HNPostCommentsTask(url, taskCode));
+            return runningInstances.get(url);
         }
-        return runningInstances.get(postID);
     }
 
     public static void startOrReattach(Activity activity, ITaskFinishedHandler<HNPostComments> finishedHandler,
-        String postID, int taskCode) {
-        HNPostCommentsTask task = getInstance(postID, taskCode);
+        String url, int taskCode) {
+        HNPostCommentsTask task = getInstance(url, taskCode);
         task.setOnFinishedHandler(activity, finishedHandler, HNPostComments.class);
         if (!task.isRunning())
             task.startInBackground();
     }
 
-    public static void stopCurrent(String postID) {
-        getInstance(postID, 0).cancel();
-    }
-
-    public static boolean isRunning(String postID) {
-        return getInstance(postID, 0).isRunning();
+    public static boolean isRunning(String url) {
+        return getInstance(url, 0).isRunning();
     }
 
     @Override
@@ -71,9 +86,7 @@ public class HNPostCommentsTask extends BaseTask<HNPostComments> {
 
         @Override
         public void run() {
-            HashMap<String, String> queryParams = new HashMap<String, String>();
-            queryParams.put("id", mPostID);
-            mFeedDownload = new StringDownloadCommand("https://news.ycombinator.com/item", queryParams,
+            mFeedDownload = new StringDownloadCommand(mURL, new HashMap<String, String>(),
                 RequestType.GET, false, null, App.getInstance(), HNCredentials.getCookieStore(App.getInstance()));
             mFeedDownload.run();
 
@@ -83,14 +96,12 @@ public class HNPostCommentsTask extends BaseTask<HNPostComments> {
                 mErrorCode = mFeedDownload.getErrorCode();
 
             if (!mCancelled && mErrorCode == IAPICommand.ERROR_NONE) {
-                HNCommentsParser commentsParser = new HNCommentsParser();
+                boolean isThread = mURL.startsWith(THREAD_URL);
+                HNCommentsParser commentsParser = isThread ? new HNCommentsParser() : new HNLatestCommentsParser();
                 try {
                     mResult = commentsParser.parse(mFeedDownload.getResponseContent());
-                    Run.inBackground(new Runnable() {
-                        public void run() {
-                            FileUtil.setLastHNPostComments(mResult, mPostID);
-                        }
-                    });
+                    if (isThread)
+                        FileUtil.setLastHNPostComments(mResult, mURL.substring(THREAD_URL.length()));
                 } catch (Exception e) {
                     Log.e("HNFeedTask", "Parse error!", e);
                 }
