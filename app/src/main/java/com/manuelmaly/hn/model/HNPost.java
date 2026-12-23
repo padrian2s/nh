@@ -14,6 +14,7 @@ public class HNPost implements Serializable {
     private String mURLDomain;
     private String mPostID; // as found in link to comments
     private String mUpvoteURL;
+    private String mSite; // as HN groups posts, e.g. github.com/someuser
     
     public HNPost(String url, String title, String urlDomain, String author, String postID, int commentsCount, int points, String upvoteURL) {
         super();
@@ -58,6 +59,15 @@ public class HNPost implements Serializable {
      */
     public boolean isHeated() {
         return mPoints >= 0 && mCommentsCount >= HEATED_MIN_COMMENTS && mCommentsCount > mPoints;
+    }
+
+    /** @return null for posts without a link to another site */
+    public String getSite() {
+        return mSite;
+    }
+
+    public void setSite(String site) {
+        mSite = site;
     }
 
     public String getURLDomain() {

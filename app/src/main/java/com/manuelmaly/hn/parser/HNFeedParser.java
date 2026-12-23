@@ -46,6 +46,7 @@ public class HNFeedParser extends BaseHTMLParser<HNFeed> {
         String urlDomain = null;
         String postID = null;
         String upvoteURL = null;
+        String site = null;
 
         boolean endParsing = false;
         for (int row = 0; row < tableRows.size(); row++) {
@@ -63,6 +64,8 @@ public class HNFeedParser extends BaseHTMLParser<HNFeed> {
                     title = e1.text();
                     url = HNHelper.resolveRelativeHNURL(e1.attr("href"));
                     urlDomain = getDomainName(url);
+                    Element siteElement = rowElement.select(".sitestr").first();
+                    site = siteElement == null ? null : siteElement.text();
                     // Job ads have neither vote nor comments links; don't let
                     // them inherit those of the previous post
                     postID = rowElement.id();
@@ -90,7 +93,9 @@ public class HNFeedParser extends BaseHTMLParser<HNFeed> {
                     else
                         commentsCount = BaseHTMLParser.UNDEFINED;
 
-                    posts.add(new HNPost(url, title, urlDomain, author, postID, commentsCount, points, upvoteURL));
+                    HNPost post = new HNPost(url, title, urlDomain, author, postID, commentsCount, points, upvoteURL);
+                    post.setSite(site);
+                    posts.add(post);
                     break;
                 default:
                     break;

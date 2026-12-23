@@ -112,6 +112,7 @@ public class MainActivity extends BaseListActivity implements
 
     private static final String PATH_OVER = "over?points=";
     private static final String PATH_DAY = "front?day=";
+    private static final String PATH_SITE = "from?site=";
     private static final String DEFAULT_MIN_POINTS = "200";
 
     // Path of the shown feed, relative to the HN root
@@ -124,6 +125,12 @@ public class MainActivity extends BaseListActivity implements
     private static final String[] CHOOSER_FEEDS = {
             HNFeedTaskMainFeed.PATH_FRONT_PAGE, "active", "best", "asknew",
             "pool", PATH_OVER, null, DEFAULT_TEN_YEARS_AGO };
+
+    // Where the user has come from to the posts of a site
+    HNFeed mFeedBeforeSite;
+    String mFeedPathBeforeSite;
+    int mPositionBeforeSite;
+    int mOffsetBeforeSite;
 
     TextView mActionbarTitle;
     boolean mIsChristmas;
@@ -541,9 +548,31 @@ public class MainActivity extends BaseListActivity implements
         startFeedLoading();
     }
 
+    private void showPostsOfSite(String site) {
+        if (!mFeedPath.startsWith(PATH_SITE)) {
+            mFeedBeforeSite = mFeed;
+            mFeedPathBeforeSite = mFeedPath;
+            mPositionBeforeSite = mPostsList.getFirstVisiblePosition();
+            View first = mPostsList.getChildAt(0);
+            mOffsetBeforeSite = first == null ? 0 : first.getTop();
+        }
+        switchFeed(PATH_SITE + Uri.encode(site));
+    }
+
+    private void returnFromSite() {
+        mFeedPath = mFeedPathBeforeSite;
+        updateFeedTitle();
+        showFeed(mFeedBeforeSite);
+        mPostsList.setSelectionFromTop(mPositionBeforeSite, mOffsetBeforeSite);
+        mFeedBeforeSite = null;
+        setShowRefreshing(false);
+    }
+
     private void updateFeedTitle() {
         String title;
-        if (mFeedPath.startsWith(PATH_OVER))
+        if (mFeedPath.startsWith(PATH_SITE))
+            title = Uri.decode(mFeedPath.substring(PATH_SITE.length()));
+        else if (mFeedPath.startsWith(PATH_OVER))
             title = getString(R.string.feed_over_title,
                     mFeedPath.substring(PATH_OVER.length()));
         else if (mFeedPath.startsWith(PATH_DAY))
@@ -564,7 +593,9 @@ public class MainActivity extends BaseListActivity implements
 
     @Override
     public void onBackPressed() {
-        if (mFeedPath.equals(getDefaultFeedPath()))
+        if (mFeedPath.startsWith(PATH_SITE) && mFeedBeforeSite != null)
+            returnFromSite();
+        else if (mFeedPath.equals(getDefaultFeedPath()))
             super.onBackPressed();
         else
             switchFeed(getDefaultFeedPath());
@@ -865,6 +896,8 @@ public class MainActivity extends BaseListActivity implements
                     getString(R.string.pref_htmlprovider_instapaper),
                     getString(R.string.external_browser),
                     getString(R.string.share_article_url)));
+            if (mPost.getSite() != null)
+                mItems.add(getString(R.string.more_from_site, mPost.getSite()));
         }
 
         @Override
@@ -929,7 +962,7 @@ public class MainActivity extends BaseListActivity implements
 
         @Override
         public boolean isEnabled(int position) {
-            if (!mUpVotingEnabled && position == 4) {
+            if (!mUpVotingEnabled && position == 0) {
                 return false;
             }
             return true;
@@ -962,6 +995,9 @@ public class MainActivity extends BaseListActivity implements
                 break;
             case 6:
                 shareUrl(mPost, MainActivity.this);
+                break;
+            case 7:
+                showPostsOfSite(mPost.getSite());
                 break;
             default:
                 break;

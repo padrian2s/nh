@@ -58,6 +58,7 @@
     <string name="feed_ten_years_ago">10 years ago today</string>
     <string name="feed_make_default">Make %1$s the default list</string>
     <string name="feed_is_default">%1$s is the default list</string>
+    <string name="more_from_site">More from %1$s</string>
     <string name="feed_empty">No posts</string>
 
     <!-- Error messages -->
