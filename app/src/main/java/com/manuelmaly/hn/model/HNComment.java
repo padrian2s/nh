@@ -15,6 +15,7 @@ public class HNComment implements Serializable {
     private int mCommentLevel;
     private boolean mDownvoted;
     private HNCommentTreeNode mTreeNode;
+    private long mCreatedAt; // in milliseconds, 0 if unknown
     private String mParentLink; // only known in the newest-first view
 
     public HNComment(String timeAgo, String author, String commentLink, String text, int color, int commentLevel, boolean downvoted, String upvoteUrl,
@@ -71,6 +72,14 @@ public class HNComment implements Serializable {
         return mDownvoteUrl;
     }
     
+    public long getCreatedAt() {
+        return mCreatedAt;
+    }
+
+    public void setCreatedAt(long createdAt) {
+        mCreatedAt = createdAt;
+    }
+
     public String getParentLink() {
         return mParentLink;
     }

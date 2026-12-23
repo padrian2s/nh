@@ -35,6 +35,7 @@
     <string name="expand_comment">Expand Comment</string>
     <string name="collapse_comment">Collapse Comment</string>
     <string name="collapse_thread">Collapse Thread</string>
+    <string name="heated">%1$s 🔥</string>
     <string name="newest_first">Newest first</string>
     <string name="newest_first_title">Newest</string>
     <string name="show_threads">Show threads</string>

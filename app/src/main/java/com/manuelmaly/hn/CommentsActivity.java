@@ -45,6 +45,7 @@ import com.manuelmaly.hn.reuse.LinkifiedTextView;
 import com.manuelmaly.hn.task.HNPostCommentsTask;
 import com.manuelmaly.hn.task.HNVoteTask;
 import com.manuelmaly.hn.task.ITaskFinishedHandler;
+import com.manuelmaly.hn.util.AccountAges;
 import com.manuelmaly.hn.util.DisplayHelper;
 import com.manuelmaly.hn.util.FileUtil;
 import com.manuelmaly.hn.util.FontHelper;
@@ -759,6 +760,22 @@ public class CommentsActivity extends BaseListActivity implements
         }
     }
 
+    // Several ages usually arrive shortly after each other
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mUpdateComments = new Runnable() {
+        @Override
+        public void run() {
+            mCommentsListAdapter.notifyDataSetChanged();
+        }
+    };
+    private final Runnable mOnAccountAgeLoaded = new Runnable() {
+        @Override
+        public void run() {
+            mHandler.removeCallbacks(mUpdateComments);
+            mHandler.postDelayed(mUpdateComments, 200);
+        }
+    };
+
     class CommentsAdapter extends BaseAdapter {
 
         @Override
@@ -798,6 +815,8 @@ public class CommentsActivity extends BaseListActivity implements
                 convertView.setTag(holder);
             }
             HNComment comment = getItem(position);
+            if (!TextUtils.isEmpty(comment.getAuthor()))
+                AccountAges.request(comment.getAuthor(), mOnAccountAgeLoaded);
             CommentViewHolder holder = (CommentViewHolder) convertView.getTag();
             holder.setOnClickListener(new OnClickListener() {
                 @Override
@@ -854,11 +873,18 @@ public class CommentsActivity extends BaseListActivity implements
                     metadataTextSize);
             if (!TextUtils.isEmpty(comment.getAuthor())) {
                 authorView.setText(comment.getAuthor());
+                if (AccountAges.wasNewAt(comment.getAuthor(), comment.getCreatedAt()))
+                    authorView.setTextColor(c.getResources().getColor(
+                            ThemeHelper.isDarkTheme(c) ? R.color.new_account_on_dark
+                                    : R.color.new_account));
+                else
+                    authorView.setTextColor(ThemeHelper.getColor(c, R.attr.hnCommentInfo));
                 timeAgoView.setText(", " + comment.getTimeAgo()
                         + (TextUtils.isEmpty(parentAuthor) ? ""
                                 : c.getString(R.string.in_reply_to, parentAuthor)));
             } else {
                 authorView.setText(c.getString(R.string.deleted));
+                authorView.setTextColor(ThemeHelper.getColor(c, R.attr.hnCommentInfo));
                 // We set this here so that convertView doesn't reuse the old
                 // timeAgoView value
                 timeAgoView.setText("");

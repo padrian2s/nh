@@ -5,6 +5,7 @@ import java.io.Serializable;
 public class HNPost implements Serializable {
     
     private static final long serialVersionUID = -6764758363164898276L;
+    private static final int HEATED_MIN_COMMENTS = 40;
     private String mURL;
     private String mTitle;
     private String mAuthor;
@@ -50,6 +51,15 @@ public class HNPost implements Serializable {
         return mPoints;
     }
     
+    /**
+     * Whether the discussion is probably overheated. HN is known to downrank
+     * posts with more comments than points; small ones are ignored here, as
+     * a few comments don't make a flame war.
+     */
+    public boolean isHeated() {
+        return mPoints >= 0 && mCommentsCount >= HEATED_MIN_COMMENTS && mCommentsCount > mPoints;
+    }
+
     public String getURLDomain() {
         return mURLDomain;
     }

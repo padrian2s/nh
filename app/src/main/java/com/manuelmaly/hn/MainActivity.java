@@ -712,7 +712,9 @@ public class MainActivity extends BaseListActivity implements
                         : mTitleColor);
                 holder.urlView.setTextSize(TypedValue.COMPLEX_UNIT_DIP,
                         mFontSizeDetails);
-                holder.urlView.setText(item.getURLDomain());
+                holder.urlView.setText(item.isHeated() ? getString(
+                        R.string.heated, item.getURLDomain())
+                        : item.getURLDomain());
                 holder.pointsView.setTextSize(TypedValue.COMPLEX_UNIT_DIP,
                         mFontSizeDetails);
                 if (mIsChristmas) {

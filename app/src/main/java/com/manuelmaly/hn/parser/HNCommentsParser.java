@@ -11,8 +11,13 @@ import com.manuelmaly.hn.util.HNHelper;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 
+import java.text.ParsePosition;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.Locale;
 import java.util.Set;
+import java.util.TimeZone;
 
 public class HNCommentsParser extends BaseHTMLParser<HNPostComments> {
 
@@ -93,7 +98,20 @@ public class HNCommentsParser extends BaseHTMLParser<HNPostComments> {
         // Will throw an error if there are not two elements
         String downvoteUrl = voteElements.size() > 1 ? getVoteUrl(voteElements.get(1)) : null;
 
-        return new HNComment(timeAgo, author, url, text, commentColor, level, false, upvoteUrl, downvoteUrl);
+        HNComment comment = new HNComment(timeAgo, author, url, text, commentColor, level, false, upvoteUrl, downvoteUrl);
+        comment.setCreatedAt(parseTime(comHeadElement.select("span.age").attr("title")));
+        return comment;
+    }
+
+    /**
+     * @param time UTC time like 2024-11-01T20:08:42, possibly followed by more
+     * @return the time in milliseconds, or 0 if it cannot be parsed
+     */
+    private long parseTime(String time) {
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+        format.setTimeZone(TimeZone.getTimeZone("UTC"));
+        Date date = format.parse(time, new ParsePosition(0));
+        return date == null ? 0 : date.getTime();
     }
 
     /**
