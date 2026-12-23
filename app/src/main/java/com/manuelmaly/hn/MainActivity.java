@@ -48,6 +48,7 @@ import android.view.View.OnClickListener;
 import android.view.View.OnLongClickListener;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.DatePicker;
@@ -115,7 +116,14 @@ public class MainActivity extends BaseListActivity implements
 
     // Path of the shown feed, relative to the HN root
     @InstanceState
-    String mFeedPath = HNFeedTaskMainFeed.PATH_FRONT_PAGE;
+    String mFeedPath;
+
+    // Stored as default instead of a path, since the day changes
+    private static final String DEFAULT_TEN_YEARS_AGO = "ten_years_ago";
+    // Feeds in the order of the chooser; null if they can't be the default
+    private static final String[] CHOOSER_FEEDS = {
+            HNFeedTaskMainFeed.PATH_FRONT_PAGE, "active", "best", "asknew",
+            "pool", PATH_OVER, null, DEFAULT_TEN_YEARS_AGO };
 
     TextView mActionbarTitle;
     boolean mIsChristmas;
@@ -123,6 +131,9 @@ public class MainActivity extends BaseListActivity implements
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        if (mFeedPath == null)
+            mFeedPath = getDefaultFeedPath();
 
         // Make sure that we show the overflow menu icon
         try {
@@ -371,58 +382,88 @@ public class MainActivity extends BaseListActivity implements
         return HNFeedTaskMainFeed.PATH_FRONT_PAGE.equals(mFeedPath);
     }
 
+    private String getDefaultFeedPath() {
+        String feed = Settings.getDefaultFeed(this);
+        return feed.equals(DEFAULT_TEN_YEARS_AGO) ? getTenYearsAgoPath() : feed;
+    }
+
+    /** Tapping a feed opens it, tapping its star makes it the default. */
     private void showFeedChooser() {
         final String[] labels = { getString(R.string.feed_front_page),
                 getString(R.string.feed_active), getString(R.string.feed_best),
                 getString(R.string.feed_asknew), getString(R.string.feed_pool),
                 getString(R.string.feed_over), getString(R.string.feed_day),
                 getString(R.string.feed_ten_years_ago) };
-        new AlertDialog.Builder(this).setItems(labels,
+        String defaultFeed = Settings.getDefaultFeed(this);
+        if (defaultFeed.startsWith(PATH_OVER))
+            labels[5] = getString(R.string.feed_over_title,
+                    defaultFeed.substring(PATH_OVER.length())) + "\u2026";
+
+        final AlertDialog[] chooser = new AlertDialog[1];
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this,
+                R.layout.feed_chooser_item, R.id.feed_chooser_item_name, labels) {
+            @Override
+            public View getView(final int position, View convertView,
+                    ViewGroup parent) {
+                View view = super.getView(position, convertView, parent);
+                TextView star = (TextView) view
+                        .findViewById(R.id.feed_chooser_item_default);
+                final String feed = CHOOSER_FEEDS[position];
+                if (feed == null) {
+                    star.setVisibility(View.INVISIBLE);
+                    return view;
+                }
+                String current = Settings.getDefaultFeed(MainActivity.this);
+                boolean isDefault = feed.equals(PATH_OVER)
+                        ? current.startsWith(PATH_OVER) : current.equals(feed);
+                star.setVisibility(View.VISIBLE);
+                star.setText(isDefault ? "\u2605" : "\u2606");
+                star.setContentDescription(getString(isDefault
+                        ? R.string.feed_is_default
+                        : R.string.feed_make_default, labels[position]));
+                star.setOnClickListener(new OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (feed.equals(PATH_OVER)) {
+                            // Needs a number of points first
+                            chooser[0].dismiss();
+                            showMinPointsDialog(true);
+                        } else {
+                            Settings.setDefaultFeed(feed, MainActivity.this);
+                            notifyDataSetChanged();
+                        }
+                    }
+                });
+                return view;
+            }
+        };
+        chooser[0] = new AlertDialog.Builder(this).setAdapter(adapter,
                 new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        switch (which) {
-                        case 0:
-                            switchFeed(HNFeedTaskMainFeed.PATH_FRONT_PAGE);
-                            break;
-                        case 1:
-                            switchFeed("active");
-                            break;
-                        case 2:
-                            switchFeed("best");
-                            break;
-                        case 3:
-                            switchFeed("asknew");
-                            break;
-                        case 4:
-                            switchFeed("pool");
-                            break;
-                        case 5:
-                            showMinPointsDialog();
-                            break;
-                        case 6:
+                        String feed = CHOOSER_FEEDS[which];
+                        if (feed == null)
                             showDayDialog();
-                            break;
-                        case 7:
-                            Calendar day = utcToday();
-                            day.add(Calendar.YEAR, -10);
-                            switchToDay(day.get(Calendar.YEAR),
-                                    day.get(Calendar.MONTH),
-                                    day.get(Calendar.DAY_OF_MONTH));
-                            break;
-                        default:
-                            break;
-                        }
+                        else if (feed.equals(PATH_OVER))
+                            showMinPointsDialog(false);
+                        else if (feed.equals(DEFAULT_TEN_YEARS_AGO))
+                            switchFeed(getTenYearsAgoPath());
+                        else
+                            switchFeed(feed);
                     }
                 }).show();
     }
 
-    private void showMinPointsDialog() {
+    private void showMinPointsDialog(final boolean makeDefault) {
         final EditText input = new EditText(this);
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
         input.setFilters(new InputFilter[] { new InputFilter.LengthFilter(5) });
+        String defaultFeed = Settings.getDefaultFeed(this);
         input.setText(mFeedPath.startsWith(PATH_OVER)
-                ? mFeedPath.substring(PATH_OVER.length()) : DEFAULT_MIN_POINTS);
+                ? mFeedPath.substring(PATH_OVER.length())
+                : defaultFeed.startsWith(PATH_OVER)
+                        ? defaultFeed.substring(PATH_OVER.length())
+                        : DEFAULT_MIN_POINTS);
         input.setSelectAllOnFocus(true);
         // Align the input with the dialog's title
         FrameLayout container = new FrameLayout(this);
@@ -437,8 +478,12 @@ public class MainActivity extends BaseListActivity implements
                             @Override
                             public void onClick(DialogInterface dialog, int which) {
                                 String points = input.getText().toString();
-                                if (points.length() > 0)
-                                    switchFeed(PATH_OVER + Integer.parseInt(points));
+                                if (points.length() == 0)
+                                    return;
+                                String feed = PATH_OVER + Integer.parseInt(points);
+                                if (makeDefault)
+                                    Settings.setDefaultFeed(feed, MainActivity.this);
+                                switchFeed(feed);
                             }
                         }).show();
     }
@@ -460,7 +505,7 @@ public class MainActivity extends BaseListActivity implements
                     @Override
                     public void onDateSet(DatePicker view, int year, int month,
                             int dayOfMonth) {
-                        switchToDay(year, month, dayOfMonth);
+                        switchFeed(getDayPath(year, month, dayOfMonth));
                     }
                 }, max.get(Calendar.YEAR), max.get(Calendar.MONTH),
                 max.get(Calendar.DAY_OF_MONTH));
@@ -474,9 +519,16 @@ public class MainActivity extends BaseListActivity implements
     }
 
     /** @param month zero-based, as in {@link Calendar} */
-    private void switchToDay(int year, int month, int dayOfMonth) {
-        switchFeed(PATH_DAY + String.format(Locale.US, "%04d-%02d-%02d", year,
-                month + 1, dayOfMonth));
+    private static String getDayPath(int year, int month, int dayOfMonth) {
+        return PATH_DAY + String.format(Locale.US, "%04d-%02d-%02d", year,
+                month + 1, dayOfMonth);
+    }
+
+    private static String getTenYearsAgoPath() {
+        Calendar day = utcToday();
+        day.add(Calendar.YEAR, -10);
+        return getDayPath(day.get(Calendar.YEAR), day.get(Calendar.MONTH),
+                day.get(Calendar.DAY_OF_MONTH));
     }
 
     private void switchFeed(String feedPath) {
@@ -512,10 +564,10 @@ public class MainActivity extends BaseListActivity implements
 
     @Override
     public void onBackPressed() {
-        if (isFrontPage())
+        if (mFeedPath.equals(getDefaultFeedPath()))
             super.onBackPressed();
         else
-            switchFeed(HNFeedTaskMainFeed.PATH_FRONT_PAGE);
+            switchFeed(getDefaultFeedPath());
     }
 
     private boolean refreshFontSizes() {

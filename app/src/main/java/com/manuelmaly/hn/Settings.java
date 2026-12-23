@@ -17,6 +17,7 @@ public class Settings {
     public static final String PREF_THEME = "pref_theme";
     public static final String PREF_THEME_PERIOD = "pref_theme_period";
     public static final String PREF_AUTOTHEME = "pref_autotheme";
+    public static final String PREF_DEFAULTFEED = "pref_defaultfeed";
 
     // With automatic theme on, between NIGHT_START_HOUR and NIGHT_END_HOUR the
     // theme is reset to Gruvbox Dark, the rest of the day to Classic. A manual
@@ -31,6 +32,17 @@ public class Settings {
     public static String getFontSize(Context c) {
         SharedPreferences sharedPref = PreferenceManager.getDefaultSharedPreferences(c);
         return sharedPref.getString(PREF_FONTSIZE, c.getString(R.string.pref_default_fontsize));
+    }
+
+    /** The feed shown at start; empty for the front page. */
+    public static String getDefaultFeed(Context c) {
+        SharedPreferences sharedPref = PreferenceManager.getDefaultSharedPreferences(c);
+        return sharedPref.getString(PREF_DEFAULTFEED, "");
+    }
+
+    public static void setDefaultFeed(String feed, Context c) {
+        SharedPreferences sharedPref = PreferenceManager.getDefaultSharedPreferences(c);
+        sharedPref.edit().putString(PREF_DEFAULTFEED, feed).commit();
     }
 
     public static String getHtmlProvider(Context c) {

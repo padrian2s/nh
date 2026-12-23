@@ -51,6 +51,8 @@
     <string name="feed_over_question">Show posts with more points than:</string>
     <string name="feed_day">Front page on a past day&#8230;</string>
     <string name="feed_ten_years_ago">10 years ago today</string>
+    <string name="feed_make_default">Make %1$s the default list</string>
+    <string name="feed_is_default">%1$s is the default list</string>
     <string name="feed_empty">No posts</string>
 
     <!-- Error messages -->
