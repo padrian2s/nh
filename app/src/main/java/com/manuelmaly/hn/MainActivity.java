@@ -52,6 +52,7 @@ import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.DatePicker;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListAdapter;
@@ -423,8 +424,13 @@ public class MainActivity extends BaseListActivity implements
         input.setText(mFeedPath.startsWith(PATH_OVER)
                 ? mFeedPath.substring(PATH_OVER.length()) : DEFAULT_MIN_POINTS);
         input.setSelectAllOnFocus(true);
+        // Align the input with the dialog's title
+        FrameLayout container = new FrameLayout(this);
+        int padding = (int) (20 * getResources().getDisplayMetrics().density);
+        container.setPadding(padding, 0, padding, 0);
+        container.addView(input);
         new AlertDialog.Builder(this).setTitle(R.string.feed_over_question)
-                .setView(input)
+                .setView(container)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.ok,
                         new DialogInterface.OnClickListener() {
